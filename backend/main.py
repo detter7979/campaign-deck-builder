@@ -48,20 +48,43 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Create necessary directories
-UPLOAD_DIR = Path("backend/uploads")
-OUTPUT_DIR = Path("backend/outputs")
+# Get base directory (directory containing main.py)
+BASE_DIR = Path(__file__).parent
+
+# Create necessary directories with correct paths
+UPLOAD_DIR = BASE_DIR / "uploads"
+OUTPUT_DIR = BASE_DIR / "outputs"
 UPLOAD_DIR.mkdir(exist_ok=True, parents=True)
 OUTPUT_DIR.mkdir(exist_ok=True, parents=True)
+
+logger.info(f"Upload directory: {UPLOAD_DIR}")
+logger.info(f"Output directory: {OUTPUT_DIR}")
 
 # Mount static files for downloads
 app.mount("/downloads", StaticFiles(directory=str(OUTPUT_DIR)), name="downloads")
 
 # Initialize services
-ai_service = AIService()
-excel_parser = ExcelParser()
-brand_extractor = BrandExtractor()
-pptx_generator = PowerPointGenerator(str(OUTPUT_DIR))
+try:
+    ai_service = AIService()
+    excel_parser = ExcelParser()
+    brand_extractor = BrandExtractor()
+    pptx_generator = PowerPointGenerator(str(OUTPUT_DIR))
+    logger.info("All services initialized successfully")
+except Exception as e:
+    logger.error(f"Error initializing services: {str(e)}")
+    raise
+
+
+@app.on_event("startup")
+async def startup_event():
+    """Startup event handler"""
+    logger.info("=" * 50)
+    logger.info("Soccer Campaign Builder API Starting")
+    logger.info(f"Version: 1.0.0")
+    logger.info(f"Upload Directory: {UPLOAD_DIR}")
+    logger.info(f"Output Directory: {OUTPUT_DIR}")
+    logger.info(f"API Key configured: {'Yes' if os.getenv('ANTHROPIC_API_KEY') else 'No'}")
+    logger.info("=" * 50)
 
 
 @app.get("/", response_model=HealthResponse)
@@ -355,6 +378,10 @@ async def general_exception_handler(request, exc):
 
 if __name__ == "__main__":
     import uvicorn
+
+    logger.info("Starting server in development mode...")
+    logger.info("Make sure ANTHROPIC_API_KEY is set in your .env file")
+
     uvicorn.run(
         "main:app",
         host="0.0.0.0",
